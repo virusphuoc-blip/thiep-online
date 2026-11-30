@@ -1,3 +1,4 @@
+import { usePlatformConfig } from '../../lib/usePlatformConfig'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Shell } from '../../components/Shell'
@@ -39,6 +40,7 @@ export default function Editor() {
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const { user, isPlatformAdmin } = useAuth()
+  const catalog = usePlatformConfig()
   const [card, setCard] = useState<Card | null | undefined>(undefined)
   const [err, setErr] = useState('')
   const tab = TABS.find((t) => t.id === params.get('tab')) || TABS[0]
@@ -52,7 +54,7 @@ export default function Editor() {
     })
   }, [id])
 
-  if (card === undefined || owner.loading) return <Spinner full />
+  if (card === undefined || owner.loading || !catalog.loaded) return <Spinner full />
   const allowed = !!card && (card.ownerUid === user?.uid || isPlatformAdmin)
   if (!card || !allowed)
     return (

@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { TemplateThumb } from '../../components/TemplateThumb'
-import { CATEGORIES, TEMPLATES, getTemplate, type CategoryId } from '../../templates'
+import { allTemplates, categories, getCategory, getTemplate, isTemplateAvailable, type CategoryId } from '../../templates'
 import { usePlatformConfig } from '../../lib/usePlatformConfig'
 
 export function TemplatePicker({ value, onChange, lockCouple }: { value: string; onChange: (id: string) => void; lockCouple?: boolean }) {
-  const { disabled } = usePlatformConfig()
-  const [cat, setCat] = useState<CategoryId>(value ? getTemplate(value).category : 'cuoi')
-  const coupleNow = value ? CATEGORIES.find((c) => c.id === getTemplate(value).category)?.couple : undefined
-  const cats = CATEGORIES.filter((c) => !lockCouple || coupleNow === undefined || c.couple === coupleNow)
-  const list = TEMPLATES.filter((t) => t.category === cat && (!disabled.includes(t.id) || t.id === value))
+  usePlatformConfig()
+  const shown = (t: { id: string }) => isTemplateAvailable(t.id) || t.id === value
+  const coupleNow = value ? getCategory(getTemplate(value).category).couple : undefined
+  const cats = categories().filter((c) => (!lockCouple || coupleNow === undefined || c.couple === coupleNow) && allTemplates(true).some((t) => t.category === c.id && shown(t)))
+  const [catRaw, setCat] = useState<CategoryId>(value ? getTemplate(value).category : 'cuoi')
+  const cat = cats.some((c) => c.id === catRaw) ? catRaw : cats[0]?.id || catRaw
+  const list = allTemplates(true).filter((t) => t.category === cat && shown(t))
   return (
     <div>
       <div className="flex gap-2 overflow-x-auto pb-2">

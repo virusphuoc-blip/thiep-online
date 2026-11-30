@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CardView, type CardActions } from '../card/CardView'
 import { sampleCard } from '../templates/samples'
-import { TEMPLATES, getTemplate } from '../templates'
+import { getTemplate, hasTemplate, isTemplateAvailable } from '../templates'
 import { applySeo } from '../lib/seo'
 import NotFound from './NotFound'
 import { usePlatformConfig } from '../lib/usePlatformConfig'
 
 export default function TemplatePreview() {
   const { id = '' } = useParams()
-  const exists = TEMPLATES.some((t) => t.id === id)
+  usePlatformConfig()
+  const exists = hasTemplate(id, true)
   useEffect(() => {
     if (exists) applySeo({ title: `Mẫu “${getTemplate(id).name}” – Thiệp Online`, description: getTemplate(id).description })
   }, [id, exists])
@@ -20,7 +21,7 @@ export default function TemplatePreview() {
 function Preview({ id }: { id: string }) {
   const [data] = useState(() => sampleCard(id))
   const [extras, setExtras] = useState(data.extras)
-  const { disabled } = usePlatformConfig()
+  usePlatformConfig()
   const actions: CardActions = {
     submitRsvp: async (r) => {
       if (r.wish) setExtras((x) => x && { ...x, wishes: [{ id: String(Date.now()), name: r.name, text: r.wish }, ...x.wishes] })
@@ -36,7 +37,7 @@ function Preview({ id }: { id: string }) {
           ← Mẫu
         </Link>
         <span className="truncate font-semibold">Xem thử: {getTemplate(id).name}</span>
-        {disabled.includes(id) ? (
+        {!isTemplateAvailable(id) ? (
           <span className="ml-auto shrink-0 rounded-md bg-stone-700 px-3 py-1 text-xs">Mẫu tạm ngưng</span>
         ) : (
           <Link to={`/quan-ly/tao?mau=${id}`} className="ml-auto shrink-0 rounded-md bg-pink-600 px-3 py-1 font-semibold">

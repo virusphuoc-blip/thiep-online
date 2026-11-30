@@ -9,6 +9,7 @@ import type { Card, CardExtras } from '../lib/types'
 import { displayNames } from '../card/names'
 import { formatEvent } from '../lib/time'
 import { getCategory, getTemplate } from '../templates'
+import { usePlatformConfig } from '../lib/usePlatformConfig'
 import * as db from '../lib/db'
 import NotFound from './NotFound'
 import { useOwnerPlan } from '../lib/usePlans'
@@ -17,6 +18,7 @@ const VIEW_KEY = (id: string) => `thiep-view-${id}`
 
 export default function PublicCard() {
   const { slug = '' } = useParams()
+  const catalog = usePlatformConfig()
   const [card, setCard] = useState<Card | null | undefined>(undefined)
   const [extras, setExtras] = useState<CardExtras>({ photos: [], moments: [], gifts: [], wishes: [] })
   const owner = useOwnerPlan(card?.ownerUid)
@@ -68,7 +70,7 @@ export default function PublicCard() {
   }, [card])
 
   if (!firebaseConfigured) return <NotConfigured />
-  if (card === undefined || owner.loading) return <Spinner full />
+  if (card === undefined || owner.loading || !catalog.loaded) return <Spinner full />
   if (card === null) return <NotFound message="Thiệp không tồn tại hoặc đã bị ẩn" />
 
   const actions: CardActions = {

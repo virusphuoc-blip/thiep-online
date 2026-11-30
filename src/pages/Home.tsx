@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom'
 import { Shell } from '../components/Shell'
 import { TemplateThumb } from '../components/TemplateThumb'
 import { applySeo } from '../lib/seo'
-import { TEMPLATES } from '../templates'
+import { allTemplates } from '../templates'
 import { usePlatformConfig } from '../lib/usePlatformConfig'
 
 const FEATURES = [
-  ['💌', '50 mẫu thiệp', 'Cưới, hỏi, sinh nhật, thôi nôi, đầy tháng, tân gia, khai trương, mừng thọ, tốt nghiệp, kỷ niệm ngày cưới.'],
+  ['💌', '100 mẫu thiệp', 'Cưới, hỏi, sinh nhật, thôi nôi, đầy tháng, tân gia, khai trương, mừng thọ, tốt nghiệp, kỷ niệm ngày cưới.'],
   ['⏳', 'Đếm ngược & lịch', 'Đồng hồ đếm ngược, nút thêm vào Google Calendar.'],
   ['📍', 'Chỉ đường & mã QR', 'Mở Google Maps, mã QR địa điểm và mã QR thiệp tải PNG để in.'],
   ['✅', 'RSVP & check-in', 'Khách xác nhận tham dự, nhận mã QR riêng để điểm danh khi vào tiệc.'],
@@ -22,7 +22,7 @@ export default function Home() {
   useEffect(() => {
     applySeo({
       title: 'Thiệp Online – Tạo thiệp cưới, thiệp mời online miễn phí',
-      description: 'Tự tạo thiệp cưới, thiệp mời online đẹp với 50 mẫu: đếm ngược, chỉ đường Google Maps, mã QR, xác nhận tham dự RSVP, sổ lưu bút, mừng cưới VietQR.',
+      description: 'Tự tạo thiệp cưới, thiệp mời online đẹp với 100 mẫu: đếm ngược, chỉ đường Google Maps, mã QR, xác nhận tham dự RSVP, sổ lưu bút, mừng cưới VietQR.',
     })
   }, [])
   return (
@@ -40,7 +40,7 @@ export default function Home() {
             Tạo thiệp ngay
           </Link>
           <Link to="/mau" className="btn-ghost !px-6 !py-3 !text-base">
-            Xem 50 mẫu
+            Xem 100 mẫu
           </Link>
         </div>
       </section>
@@ -65,7 +65,7 @@ export default function Home() {
           </Link>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-6">
-          {TEMPLATES.filter((t, i) => i % 3 === 0 && !disabled.includes(t.id)).map((t) => (
+          {allTemplates().filter((t, i) => i % 3 === 0 && !disabled.includes(t.id)).map((t) => (
             <Link key={t.id} to={`/mau/${t.id}`} className="block">
               <TemplateThumb t={t} />
               <div className="mt-1 text-center text-xs font-medium">{t.name}</div>

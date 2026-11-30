@@ -3,18 +3,19 @@ import { Link } from 'react-router-dom'
 import { Shell } from '../../components/Shell'
 import { Alert, Spinner } from '../../components/ui'
 import { errMsg } from '../../lib/errors'
-import { TemplateThumb } from '../../components/TemplateThumb'
-import { deleteCard, getPlatformConfig, listAllCards, savePlatformConfig, setHidden } from '../../lib/db'
+import { deleteCard, listAllCards, setHidden, syncCardCounts } from '../../lib/db'
 import { formatEvent } from '../../lib/time'
 import type { Card } from '../../lib/types'
-import { CATEGORIES, TEMPLATES, getTemplate } from '../../templates'
+import { getTemplate } from '../../templates'
+import { usePlatformConfig } from '../../lib/usePlatformConfig'
+import { CategoriesAdmin, TemplatesAdmin } from './CatalogAdmin'
 import { applySeo } from '../../lib/seo'
 import { PlansAdmin } from './PlansAdmin'
 
 export default function Admin() {
-  const [tab, setTab] = useState<'cards' | 'templates' | 'plans'>('cards')
+  const [tab, setTab] = useState<'cards' | 'templates' | 'categories' | 'plans'>('cards')
   const [cards, setCards] = useState<Card[] | null>(null)
-  const [disabled, setDisabled] = useState<string[]>([])
+  usePlatformConfig()
   const [q, setQ] = useState('')
   const [err, setErr] = useState('')
   const [ok, setOk] = useState('')
@@ -30,7 +31,6 @@ export default function Admin() {
   useEffect(() => {
     applySeo({ title: 'Quản trị nền tảng – Thiệp Online', description: 'Quản trị nền tảng Thiệp Online.' })
     load()
-    getPlatformConfig().then((c) => setDisabled(c.disabledTemplates))
   }, [])
 
   const stats = useMemo(() => {
@@ -67,18 +67,20 @@ export default function Admin() {
     }
   }
 
-  const toggleTemplate = (id: string) => {
-    const next = disabled.includes(id) ? disabled.filter((x) => x !== id) : [...disabled, id]
-    if (next.length >= TEMPLATES.length) return setErr('Cần bật ít nhất 1 mẫu.')
-    setDisabled(next)
-    savePlatformConfig({ disabledTemplates: next })
-      .then(() => setOk('Đã lưu cấu hình mẫu.'))
-      .catch((e) => setErr(errMsg(e)))
+  const notify = {
+    ok: (m: string) => {
+      setErr('')
+      setOk(m)
+    },
+    err: (m: string) => {
+      setOk('')
+      setErr(m)
+    },
   }
 
   return (
     <Shell>
-      <div className="mx-auto max-w-4xl px-4 py-6">
+      <div className="mx-auto max-w-5xl px-4 py-6">
         <h1 className="text-2xl font-bold">Quản trị nền tảng</h1>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
           {[
@@ -99,6 +101,7 @@ export default function Admin() {
             [
               ['cards', 'Tất cả thiệp'],
               ['templates', 'Quản lý mẫu'],
+              ['categories', 'Danh mục'],
               ['plans', 'Quản lý gói'],
             ] as const
           ).map(([k, v]) => (
@@ -117,7 +120,17 @@ export default function Admin() {
             <Spinner full />
           ) : (
             <div className="mt-3">
-              <input className="field" placeholder="Tìm theo tên thiệp, link, email khách, mẫu…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="flex gap-2">
+                <input className="field flex-1" placeholder="Tìm theo tên thiệp, link, email khách, mẫu…" value={q} onChange={(e) => setQ(e.target.value)} />
+                <button
+                  type="button"
+                  className="btn-ghost shrink-0 text-xs"
+                  title="Đặt lại bộ đếm số thiệp của từng khách theo số thiệp thực tế (dùng cho giới hạn gói Thường)"
+                  onClick={() => act(() => syncCardCounts(cards || []), 'Đã đồng bộ bộ đếm thiệp theo số thiệp thực tế.')}
+                >
+                  Đồng bộ bộ đếm
+                </button>
+              </div>
               <ul className="mt-3 space-y-2">
                 {shown.map((c) => (
                   <li key={c.id} className="card !p-3" data-card={c.slug}>
@@ -163,34 +176,8 @@ export default function Admin() {
           ))}
 
         {tab === 'plans' && <PlansAdmin />}
-        {tab === 'templates' && (
-          <div className="mt-3 space-y-4">
-            <p className="text-sm text-stone-600">Tắt mẫu để ẩn khỏi danh sách chọn khi khách tạo thiệp mới. Thiệp đang dùng mẫu đó vẫn hiển thị bình thường.</p>
-            {CATEGORIES.map((cat) => (
-              <section key={cat.id}>
-                <h2 className="text-sm font-bold uppercase tracking-wide text-stone-500">{cat.name}</h2>
-                <div className="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-5">
-                  {TEMPLATES.filter((t) => t.category === cat.id).map((t) => {
-                    const on = !disabled.includes(t.id)
-                    return (
-                      <div key={t.id} className={on ? '' : 'opacity-50'}>
-                        <Link to={`/mau/${t.id}`}>
-                          <TemplateThumb t={t} />
-                        </Link>
-                        <p className="mt-1 text-xs font-semibold leading-tight">{t.name}</p>
-                        <p className="text-[11px] text-stone-500">{byTemplate[t.id] || 0} thiệp</p>
-                        <label className="mt-1 flex items-center gap-1 text-xs">
-                          <input type="checkbox" checked={on} onChange={() => toggleTemplate(t.id)} className="accent-pink-700" />
-                          {on ? 'Đang bật' : 'Đã tắt'}
-                        </label>
-                      </div>
-                    )
-                  })}
-                </div>
-              </section>
-            ))}
-          </div>
-        )}
+        {tab === 'templates' && <TemplatesAdmin usage={byTemplate} notify={notify} />}
+        {tab === 'categories' && <CategoriesAdmin notify={notify} />}
       </div>
     </Shell>
   )

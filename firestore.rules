@@ -28,6 +28,15 @@ service cloud.firestore {
       return isAdmin() || ownsCard(cardId);
     }
 
+    // Nội dung con của thiệp (album, timeline, quà, lời chúc…) chỉ công khai khi thiệp không bị ẩn.
+    function cardVisible(cardId) {
+      return cardDoc(cardId).hidden != true || canManage(cardId);
+    }
+
+    function cardPublic(cardId) {
+      return cardDoc(cardId).hidden != true;
+    }
+
     function str(v, max) {
       return v is string && v.size() <= max;
     }
@@ -68,6 +77,13 @@ service cloud.firestore {
 
     function unchanged(keys) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    }
+
+    // Sửa thiệp: giữ nguyên ngày tạo; updatedAt giữ nguyên hoặc là giờ máy chủ.
+    function timesOk() {
+      return request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
+        && (request.resource.data.get('updatedAt', null) == resource.data.get('updatedAt', null)
+          || request.resource.data.updatedAt == request.time);
     }
 
     function onlyIncrement(field) {
@@ -219,6 +235,8 @@ service cloud.firestore {
         && request.resource.data.hidden == false
         && request.resource.data.views == 0
         && request.resource.data.rsvpCount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
         && vipFieldsOk(request.auth.uid, request.resource.data)
         && cardCountUp(request.auth.uid, cardId)
         && slugPointsHere(cardId, request.resource.data.slug);
@@ -227,11 +245,12 @@ service cloud.firestore {
         // Chủ thiệp: không đổi chủ sở hữu, trạng thái ẩn (do quản trị đặt) và bộ đếm.
         (signedIn() && resource.data.ownerUid == request.auth.uid
           && validCard(request.resource.data)
-          && unchanged(['ownerUid', 'hidden', 'views', 'rsvpCount', 'createdAt'])
+          && unchanged(['ownerUid', 'hidden', 'views', 'rsvpCount'])
+          && timesOk()
           && vipChangesOk(request.auth.uid)
           && (request.resource.data.slug == resource.data.slug || slugPointsHere(cardId, request.resource.data.slug)))
         // Quản trị nền tảng.
-        || (isAdmin() && validCard(request.resource.data) && unchanged(['ownerUid'])
+        || (isAdmin() && validCard(request.resource.data) && unchanged(['ownerUid']) && timesOk()
           && (request.resource.data.slug == resource.data.slug || slugPointsHere(cardId, request.resource.data.slug)))
         // Khách mời: chỉ tăng lượt xem hoặc số RSVP thêm 1.
         || (resource.data.hidden != true && (onlyIncrement('views') || onlyIncrement('rsvpCount')));
@@ -241,7 +260,7 @@ service cloud.firestore {
 
       // Album: tối đa 12 ảnh (p01..p12).
       match /photos/{photoId} {
-        allow read: if true;
+        allow read: if cardVisible(cardId);
         allow create, update: if canManage(cardId) && (isAdmin() || ownerCan(cardId, 'album'))
           && photoId.matches('^p(0[1-9]|1[0-2])$')
           && request.resource.data.keys().hasOnly(['src'])
@@ -251,7 +270,7 @@ service cloud.firestore {
 
       // Dòng thời gian câu chuyện: tối đa 20 mốc (m01..m20).
       match /moments/{momentId} {
-        allow read: if true;
+        allow read: if cardVisible(cardId);
         allow create, update: if canManage(cardId) && (isAdmin() || ownerCan(cardId, 'timeline'))
           && momentId.matches('^m(0[1-9]|1[0-9]|20)$')
           && request.resource.data.keys().hasOnly(['date', 'title', 'desc', 'image'])
@@ -264,7 +283,7 @@ service cloud.firestore {
 
       // Danh sách quà mong muốn: tối đa 30 món (g01..g30).
       match /gifts/{giftId} {
-        allow read: if true;
+        allow read: if cardVisible(cardId);
         allow create, update: if canManage(cardId) && (isAdmin() || ownerCan(cardId, 'gifts'))
           && giftId.matches('^g(0[1-9]|[12][0-9]|30)$')
           && request.resource.data.keys().hasOnly(['name', 'link', 'price', 'claimed', 'claimedBy', 'claimedAt'])
@@ -274,7 +293,7 @@ service cloud.firestore {
           && request.resource.data.claimed is bool
           && str(request.resource.data.claimedBy, 60);
         // Khách mời bấm "Tặng món này": chỉ khi chưa có người tặng.
-        allow update: if resource.data.claimed == false
+        allow update: if cardPublic(cardId) && resource.data.claimed == false
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed', 'claimedBy', 'claimedAt'])
           && request.resource.data.claimed == true
           && str(request.resource.data.claimedBy, 60)
@@ -284,7 +303,7 @@ service cloud.firestore {
 
       // Xác nhận tham dự: khách gửi, chỉ chủ thiệp xem; chủ thiệp chỉ cập nhật giờ check-in.
       match /rsvps/{rsvpId} {
-        allow create: if ownerCan(cardId, 'rsvp')
+        allow create: if cardPublic(cardId) && ownerCan(cardId, 'rsvp')
           && request.resource.data.keys().hasOnly(['name', 'guests', 'attending', 'wish', 'createdAt'])
           && str(request.resource.data.name, 60) && request.resource.data.name.size() > 0
           && request.resource.data.guests is int && request.resource.data.guests >= 0 && request.resource.data.guests <= 20
@@ -300,8 +319,8 @@ service cloud.firestore {
 
       // Sổ lưu bút: lời chúc hiển thị công khai trên thiệp.
       match /wishes/{wishId} {
-        allow read: if true;
-        allow create: if ownerCan(cardId, 'guestbook')
+        allow read: if cardVisible(cardId);
+        allow create: if cardPublic(cardId) && ownerCan(cardId, 'guestbook')
           && request.resource.data.keys().hasOnly(['name', 'text', 'createdAt'])
           && str(request.resource.data.name, 60) && request.resource.data.name.size() > 0
           && str(request.resource.data.text, 500) && request.resource.data.text.size() > 0
@@ -311,7 +330,7 @@ service cloud.firestore {
 
       // Yêu cầu bài hát: khách gửi, chỉ chủ thiệp xem.
       match /songs/{songId} {
-        allow create: if ownerCan(cardId, 'songs')
+        allow create: if cardPublic(cardId) && ownerCan(cardId, 'songs')
           && request.resource.data.keys().hasOnly(['song', 'name', 'createdAt'])
           && str(request.resource.data.song, 120) && request.resource.data.song.size() > 0
           && str(request.resource.data.name, 60)
@@ -333,9 +352,10 @@ service cloud.firestore {
     }
 
     // ---- Cấu hình nền tảng (bật/tắt mẫu) ----
+    // platform/config: danh sách mẫu tắt; platform/catalog: danh mục & mẫu do quản trị chỉnh.
     match /platform/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdmin() && docId in ['config', 'catalog'];
     }
   }
 }

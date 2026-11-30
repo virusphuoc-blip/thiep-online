@@ -13,10 +13,10 @@ export function NotConfigured() {
           <div className="text-4xl">🛠️</div>
           <h1 className="mt-2 text-xl font-bold">Hệ thống đang được cấu hình</h1>
           <p className="mt-2 text-sm text-stone-600">
-            Đăng ký, đăng nhập và tạo thiệp sẽ hoạt động ngay sau khi chủ nền tảng kết nối Firebase. Trong lúc chờ, bạn có thể xem trước 50 mẫu thiệp.
+            Đăng ký, đăng nhập và tạo thiệp sẽ hoạt động ngay sau khi chủ nền tảng kết nối Firebase. Trong lúc chờ, bạn có thể xem trước 100 mẫu thiệp.
           </p>
           <Link to="/mau" className="btn-primary mt-4">
-            Xem 50 mẫu thiệp
+            Xem 100 mẫu thiệp
           </Link>
         </div>
       </div>

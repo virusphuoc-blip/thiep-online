@@ -56,7 +56,7 @@ export default function MyCards() {
           <div className="card mt-6 text-center">
             <div className="text-4xl">💌</div>
             <p className="mt-2 font-semibold">Bạn chưa có thiệp nào</p>
-            <p className="text-sm text-stone-500">Chọn 1 trong 50 mẫu và tạo thiệp chỉ trong vài phút.</p>
+            <p className="text-sm text-stone-500">Chọn 1 trong 100 mẫu và tạo thiệp chỉ trong vài phút.</p>
             <Link to="/quan-ly/tao" className="btn-primary mt-4">
               Tạo thiệp đầu tiên
             </Link>

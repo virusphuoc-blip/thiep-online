@@ -1,3 +1,4 @@
+import type { CatalogDoc } from '../templates'
 import type { User } from 'firebase/auth'
 import {
   collection,
@@ -277,6 +278,21 @@ export async function savePlatformConfig(c: PlatformConfig) {
   await setDoc(doc(getDb(), 'platform', 'config'), { disabledTemplates: c.disabledTemplates, updatedAt: serverTimestamp() })
 }
 
+/** Danh mục & mẫu do quản trị chỉnh (platform/catalog). Không có thì dùng dữ liệu có sẵn. */
+export async function getCatalog(): Promise<CatalogDoc | null> {
+  try {
+    const s = await getDoc(doc(getDb(), 'platform', 'catalog'))
+    return s.exists() ? (s.data() as CatalogDoc) : null
+  } catch {
+    return null
+  }
+}
+
+export async function saveCatalog(c: CatalogDoc) {
+  const clean = JSON.parse(JSON.stringify({ categories: c.categories || [], overrides: c.overrides || {}, custom: c.custom || [] }))
+  await setDoc(doc(getDb(), 'platform', 'catalog'), { ...clean, updatedAt: serverTimestamp() })
+}
+
 // ---- Gói Thường / VIP ----
 const userRef = (uid: string) => doc(getDb(), 'users', uid)
 const vipRef = (uid: string) => doc(getDb(), 'vips', uid)
@@ -298,6 +314,25 @@ export async function ensureUser(user: User): Promise<UserAccount> {
   if (s.exists()) return { uid: user.uid, email: String(s.data().email || ''), cardCount: Number(s.data().cardCount || 0) }
   await setDoc(userRef(user.uid), { email: user.email || '', cardCount: 0, lastCardId: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
   return { uid: user.uid, email: user.email || '', cardCount: 0 }
+}
+
+/** Quản trị: đặt lại users/{uid}.cardCount bằng số thiệp thực tế (thiệp tạo trước khi có bộ đếm). */
+export async function syncCardCounts(cards: Card[]): Promise<number> {
+  const count = new Map<string, { n: number; email: string }>()
+  for (const c of cards) {
+    const x = count.get(c.ownerUid) || { n: 0, email: c.ownerEmail || '' }
+    x.n++
+    count.set(c.ownerUid, x)
+  }
+  let fixed = 0
+  for (const [uid, { n, email }] of count) {
+    const s = await getDoc(userRef(uid))
+    if (s.exists() && Number(s.data().cardCount) === n) continue
+    if (s.exists()) await updateDoc(userRef(uid), { cardCount: n, updatedAt: serverTimestamp() })
+    else await setDoc(userRef(uid), { email, cardCount: n, lastCardId: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+    fixed++
+  }
+  return fixed
 }
 
 export async function getVipExpiry(uid: string): Promise<number | null> {

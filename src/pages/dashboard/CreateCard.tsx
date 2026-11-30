@@ -9,7 +9,7 @@ import { useOwnerPlan } from '../../lib/usePlans'
 import { canCreateCard } from '../../lib/plans'
 import { CardLimitNotice } from '../../components/PlanBits'
 import { slugify } from '../../lib/slug'
-import { TEMPLATES, getCategory, getTemplate } from '../../templates'
+import { getCategory, getTemplate, hasTemplate, isTemplateAvailable } from '../../templates'
 import { usePlatformConfig } from '../../lib/usePlatformConfig'
 import { displayNames } from '../../card/names'
 import { CardFields } from './CardFields'
@@ -25,7 +25,7 @@ export default function CreateCard() {
   const { user } = useAuth()
   const nav = useNavigate()
   const [params] = useSearchParams()
-  const initial = TEMPLATES.some((t) => t.id === params.get('mau')) ? String(params.get('mau')) : ''
+  const initial = hasTemplate(String(params.get('mau'))) ? String(params.get('mau')) : ''
   const [stepRaw, setStep] = useState(initial ? 2 : 1)
   const [template, setTemplate] = useState(initial)
   const [info, setInfo] = useState<InfoFields>(EMPTY)
@@ -34,14 +34,14 @@ export default function CreateCard() {
   const [slugState, setSlugState] = useState<SlugState>('idle')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const { disabled } = usePlatformConfig()
+  usePlatformConfig()
   const owner = useOwnerPlan(user?.uid)
   const [count, setCount] = useState<number | null>(null)
   useEffect(() => {
     if (user) ensureUser(user).then((a) => setCount(a.cardCount)).catch(() => setCount(0))
   }, [user])
   const limited = count !== null && !owner.loading && !canCreateCard(owner.plan, owner.plans, count)
-  const templateOff = !!template && disabled.includes(template)
+  const templateOff = !!template && !isTemplateAvailable(template)
   const t = template && !templateOff ? getTemplate(template) : null
   const cat = t ? getCategory(t.category) : null
   const step = t ? stepRaw : 1

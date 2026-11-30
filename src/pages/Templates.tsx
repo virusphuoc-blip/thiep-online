@@ -3,23 +3,24 @@ import { Link } from 'react-router-dom'
 import { Shell } from '../components/Shell'
 import { TemplateThumb } from '../components/TemplateThumb'
 import { applySeo } from '../lib/seo'
-import { CATEGORIES, TEMPLATES, type CategoryId } from '../templates'
+import { availableTemplates, categories, getCategory, type CategoryId } from '../templates'
 import { usePlatformConfig } from '../lib/usePlatformConfig'
 
 export default function Templates() {
   const [cat, setCat] = useState<CategoryId | 'all'>('all')
-  const { disabled } = usePlatformConfig()
+  usePlatformConfig()
   useEffect(() => {
-    applySeo({ title: '50 mẫu thiệp online – Thiệp Online', description: 'Bộ sưu tập 50 mẫu thiệp cưới, đính hôn, sinh nhật, thôi nôi, đầy tháng, tân gia, khai trương, mừng thọ, tốt nghiệp, kỷ niệm ngày cưới.' })
+    applySeo({ title: '100 mẫu thiệp online – Thiệp Online', description: 'Bộ sưu tập 100 mẫu thiệp cưới, đính hôn, sinh nhật, thôi nôi, đầy tháng, tân gia, khai trương, mừng thọ, tốt nghiệp, kỷ niệm ngày cưới.' })
   }, [])
-  const list = TEMPLATES.filter((t) => !disabled.includes(t.id) && (cat === 'all' || t.category === cat))
+  const cats = categories().filter((c) => availableTemplates(c.id).length > 0)
+  const list = availableTemplates(cat === 'all' ? undefined : cat)
   return (
     <Shell>
       <div className="mx-auto max-w-5xl px-4 py-6">
         <h1 className="text-2xl font-bold">Mẫu thiệp</h1>
         <p className="text-sm text-stone-600">Bấm vào mẫu để xem thử thiệp đầy đủ trên điện thoại.</p>
         <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-          {[{ id: 'all' as const, name: 'Tất cả' }, ...CATEGORIES].map((c) => (
+          {[{ id: 'all' as const, name: 'Tất cả' }, ...cats].map((c) => (
             <button
               key={c.id}
               type="button"
@@ -35,7 +36,7 @@ export default function Templates() {
             <Link key={t.id} to={`/mau/${t.id}`} className="block">
               <TemplateThumb t={t} />
               <div className="mt-1.5 text-sm font-semibold">{t.name}</div>
-              <div className="text-xs text-stone-500">{CATEGORIES.find((c) => c.id === t.category)?.name}</div>
+              <div className="text-xs text-stone-500">{getCategory(t.category).name}</div>
             </Link>
           ))}
         </div>

@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-brand: #be185d;
+  --color-brand-dark: #9d174d;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: #fdf8f6;
+  color: #1f1720;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+.field {
+  @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-[15px] text-stone-900 outline-none focus:border-pink-600 focus:ring-2 focus:ring-pink-200;
+}
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-pink-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-pink-800 disabled:cursor-not-allowed disabled:opacity-50;
+}
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50;
+}
+.btn-danger {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50;
+}
+.card {
+  @apply rounded-xl border border-stone-200 bg-white p-4 shadow-sm;
+}
+.label {
+  @apply mb-1 block text-sm font-medium text-stone-700;
+}
+.hint {
+  @apply mt-1 text-xs text-stone-500;
+}
+.font-script {
+  font-family: 'Great Vibes', cursive;
+}

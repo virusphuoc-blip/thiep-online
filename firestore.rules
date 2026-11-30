@@ -1,0 +1,341 @@
+rules_version = '2';
+
+// Thiệp Online – Firestore rules.
+// Chủ nền tảng: tài khoản Google virusphuoc@gmail.com. Mỗi khách chỉ đọc/sửa được thiệp của mình (theo UID).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'virusphuoc@gmail.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function cardDoc(cardId) {
+      return get(/databases/$(database)/documents/cards/$(cardId)).data;
+    }
+
+    function ownsCard(cardId) {
+      return signedIn() && cardDoc(cardId).ownerUid == request.auth.uid;
+    }
+
+    function canManage(cardId) {
+      return isAdmin() || ownsCard(cardId);
+    }
+
+    function str(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    function validSlug(s) {
+      return s is string && s.matches('^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$');
+    }
+
+    // Ảnh: link https hoặc base64 (≤ 200 KB ảnh ≈ 280.000 ký tự).
+    function img(v) {
+      return str(v, 280000);
+    }
+
+    function validCard(d) {
+      return d.keys().hasOnly([
+          'ownerUid', 'ownerEmail', 'slug', 'template', 'title', 'groom', 'bride', 'host', 'tagline',
+          'eventAt', 'venueName', 'venueAddress', 'mapUrl', 'message', 'avatar', 'color', 'font',
+          'effects', 'music', 'liveUrl', 'bank', 'hidden', 'views', 'rsvpCount', 'createdAt', 'updatedAt'])
+        && d.ownerUid is string
+        && str(d.ownerEmail, 200)
+        && validSlug(d.slug)
+        && str(d.template, 60)
+        && str(d.title, 120) && d.title.size() > 0
+        && str(d.groom, 80) && str(d.bride, 80) && str(d.host, 120) && str(d.tagline, 120)
+        && str(d.eventAt, 16)
+        && str(d.venueName, 200) && str(d.venueAddress, 300) && str(d.mapUrl, 600)
+        && str(d.message, 1500)
+        && img(d.avatar)
+        && str(d.color, 7) && str(d.font, 40)
+        && d.effects is bool
+        && str(d.music, 30)
+        && str(d.liveUrl, 600)
+        && d.bank is map && d.bank.keys().hasOnly(['bin', 'accountNo', 'accountName'])
+        && str(d.bank.bin, 10) && str(d.bank.accountNo, 30) && str(d.bank.accountName, 80)
+        && d.hidden is bool
+        && d.views is int && d.rsvpCount is int;
+    }
+
+    function unchanged(keys) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    }
+
+    function onlyIncrement(field) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field])
+        && request.resource.data[field] == resource.data.get(field, 0) + 1;
+    }
+
+    function slugPointsHere(cardId, slug) {
+      return getAfter(/databases/$(database)/documents/slugs/$(slug)).data.cardId == cardId;
+    }
+
+    // ---- Gói Thường / VIP ----
+    // platformConfig/plans: { freeMaxCards, freeFeatures{...} }. Chưa có = mặc định (10 thiệp, chỉ tính năng cơ bản).
+    // vips/{uid}.expiresAt: VIP chỉ có hiệu lực khi còn hạn; hết hạn tính như gói Thường.
+    function plansPath() {
+      return /databases/$(database)/documents/platformConfig/plans;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function vipPath(uid) {
+      return /databases/$(database)/documents/vips/$(uid);
+    }
+
+    function cardPath(cardId) {
+      return /databases/$(database)/documents/cards/$(cardId);
+    }
+
+    function isVip(uid) {
+      return exists(vipPath(uid))
+        && get(vipPath(uid)).data.expiresAt is timestamp
+        && get(vipPath(uid)).data.expiresAt > request.time;
+    }
+
+    function defaultFree() {
+      return {
+        'countdown': true, 'album': true, 'mapqr': true, 'rsvp': true, 'guestbook': true, 'share': true,
+        'png': true, 'calendar': true, 'bank': false, 'timeline': false, 'checkin': false, 'gifts': false,
+        'custom': false, 'live': false, 'songs': false, 'effects': false, 'pdf': false
+      };
+    }
+
+    function freeOn(k) {
+      return exists(plansPath())
+        ? get(plansPath()).data.freeFeatures.get(k, defaultFree()[k]) == true
+        : defaultFree()[k];
+    }
+
+    function can(uid, k) {
+      return isVip(uid) || freeOn(k);
+    }
+
+    function ownerCan(cardId, k) {
+      return can(cardDoc(cardId).ownerUid, k);
+    }
+
+    function freeMaxCards() {
+      return exists(plansPath()) ? get(plansPath()).data.freeMaxCards : 10;
+    }
+
+    // Trạng thái bật của các trường VIP trên thiệp.
+    function vipFieldsOk(uid, d) {
+      return (d.bank.accountNo == '' || can(uid, 'bank'))
+        && ((d.color == '' && d.font == '') || can(uid, 'custom'))
+        && (d.liveUrl == '' || can(uid, 'live'))
+        && (d.effects == false || can(uid, 'effects'));
+    }
+
+    // Khi sửa: chỉ xét trường VIP bị thay đổi (thiệp cũ của VIP hết hạn vẫn sửa được thông tin khác).
+    function vipChangesOk(uid) {
+      let ch = request.resource.data.diff(resource.data).affectedKeys();
+      let d = request.resource.data;
+      return (!ch.hasAny(['bank']) || d.bank.accountNo == '' || can(uid, 'bank'))
+        && (!ch.hasAny(['color', 'font']) || (d.color == '' && d.font == '') || can(uid, 'custom'))
+        && (!ch.hasAny(['liveUrl']) || d.liveUrl == '' || can(uid, 'live'))
+        && (!ch.hasAny(['effects']) || d.effects == false || can(uid, 'effects'));
+    }
+
+    // Tạo thiệp phải tăng bộ đếm users/{uid}.cardCount trong cùng lần ghi và không vượt giới hạn gói.
+    function cardCountUp(uid, cardId) {
+      return exists(userPath(uid))
+        && getAfter(userPath(uid)).data.cardCount == get(userPath(uid)).data.cardCount + 1
+        && getAfter(userPath(uid)).data.lastCardId == cardId
+        && (isVip(uid) || getAfter(userPath(uid)).data.cardCount <= freeMaxCards());
+    }
+
+    function cardCountDown(uid, cardId) {
+      return !exists(userPath(uid))
+        || (getAfter(userPath(uid)).data.cardCount == get(userPath(uid)).data.cardCount - 1
+          && getAfter(userPath(uid)).data.lastCardId == cardId);
+    }
+
+    match /users/{uid} {
+      allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'cardCount', 'lastCardId', 'createdAt', 'updatedAt'])
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && request.resource.data.cardCount == 0
+        && request.resource.data.lastCardId == '';
+      // Chủ tài khoản chỉ đổi bộ đếm cùng lúc với việc tạo/xóa đúng thiệp lastCardId của mình.
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cardCount', 'lastCardId', 'updatedAt'])
+        && str(request.resource.data.lastCardId, 40) && request.resource.data.lastCardId.size() > 0
+        && ((request.resource.data.cardCount == resource.data.cardCount + 1
+            && !exists(cardPath(request.resource.data.lastCardId))
+            && getAfter(cardPath(request.resource.data.lastCardId)).data.ownerUid == uid)
+          || (request.resource.data.cardCount == resource.data.cardCount - 1
+            && get(cardPath(request.resource.data.lastCardId)).data.ownerUid == uid
+            && !existsAfter(cardPath(request.resource.data.lastCardId))));
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'cardCount', 'lastCardId', 'createdAt', 'updatedAt'])
+        && request.resource.data.cardCount is int && request.resource.data.cardCount >= 0;
+      allow delete: if isAdmin();
+    }
+
+    match /vips/{uid} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'expiresAt', 'updatedAt'])
+        && str(request.resource.data.email, 200)
+        && request.resource.data.expiresAt is timestamp;
+      allow delete: if isAdmin();
+    }
+
+    match /platformConfig/{docId} {
+      allow read: if true;
+      allow write: if isAdmin() && docId == 'plans'
+        && request.resource.data.keys().hasOnly(['freeMaxCards', 'freeFeatures', 'updatedAt'])
+        && request.resource.data.freeMaxCards is int
+        && request.resource.data.freeMaxCards >= 1 && request.resource.data.freeMaxCards <= 1000
+        && request.resource.data.freeFeatures is map
+        && request.resource.data.freeFeatures.keys().hasOnly(defaultFree().keys());
+    }
+
+    // ---- Thiệp ----
+    match /cards/{cardId} {
+      allow get: if resource.data.hidden != true
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || isAdmin();
+      allow list: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+
+      allow create: if signedIn()
+        && validCard(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.hidden == false
+        && request.resource.data.views == 0
+        && request.resource.data.rsvpCount == 0
+        && vipFieldsOk(request.auth.uid, request.resource.data)
+        && cardCountUp(request.auth.uid, cardId)
+        && slugPointsHere(cardId, request.resource.data.slug);
+
+      allow update: if
+        // Chủ thiệp: không đổi chủ sở hữu, trạng thái ẩn (do quản trị đặt) và bộ đếm.
+        (signedIn() && resource.data.ownerUid == request.auth.uid
+          && validCard(request.resource.data)
+          && unchanged(['ownerUid', 'hidden', 'views', 'rsvpCount', 'createdAt'])
+          && vipChangesOk(request.auth.uid)
+          && (request.resource.data.slug == resource.data.slug || slugPointsHere(cardId, request.resource.data.slug)))
+        // Quản trị nền tảng.
+        || (isAdmin() && validCard(request.resource.data) && unchanged(['ownerUid'])
+          && (request.resource.data.slug == resource.data.slug || slugPointsHere(cardId, request.resource.data.slug)))
+        // Khách mời: chỉ tăng lượt xem hoặc số RSVP thêm 1.
+        || (resource.data.hidden != true && (onlyIncrement('views') || onlyIncrement('rsvpCount')));
+
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid && cardCountDown(request.auth.uid, cardId));
+
+      // Album: tối đa 12 ảnh (p01..p12).
+      match /photos/{photoId} {
+        allow read: if true;
+        allow create, update: if canManage(cardId) && (isAdmin() || ownerCan(cardId, 'album'))
+          && photoId.matches('^p(0[1-9]|1[0-2])$')
+          && request.resource.data.keys().hasOnly(['src'])
+          && img(request.resource.data.src) && request.resource.data.src.size() > 0;
+        allow delete: if canManage(cardId);
+      }
+
+      // Dòng thời gian câu chuyện: tối đa 20 mốc (m01..m20).
+      match /moments/{momentId} {
+        allow read: if true;
+        allow create, update: if canManage(cardId) && (isAdmin() || ownerCan(cardId, 'timeline'))
+          && momentId.matches('^m(0[1-9]|1[0-9]|20)$')
+          && request.resource.data.keys().hasOnly(['date', 'title', 'desc', 'image'])
+          && str(request.resource.data.date, 10)
+          && str(request.resource.data.title, 120) && request.resource.data.title.size() > 0
+          && str(request.resource.data.desc, 600)
+          && img(request.resource.data.image);
+        allow delete: if canManage(cardId);
+      }
+
+      // Danh sách quà mong muốn: tối đa 30 món (g01..g30).
+      match /gifts/{giftId} {
+        allow read: if true;
+        allow create, update: if canManage(cardId) && (isAdmin() || ownerCan(cardId, 'gifts'))
+          && giftId.matches('^g(0[1-9]|[12][0-9]|30)$')
+          && request.resource.data.keys().hasOnly(['name', 'link', 'price', 'claimed', 'claimedBy', 'claimedAt'])
+          && str(request.resource.data.name, 120) && request.resource.data.name.size() > 0
+          && str(request.resource.data.link, 600)
+          && request.resource.data.price is number && request.resource.data.price >= 0
+          && request.resource.data.claimed is bool
+          && str(request.resource.data.claimedBy, 60);
+        // Khách mời bấm "Tặng món này": chỉ khi chưa có người tặng.
+        allow update: if resource.data.claimed == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed', 'claimedBy', 'claimedAt'])
+          && request.resource.data.claimed == true
+          && str(request.resource.data.claimedBy, 60)
+          && request.resource.data.claimedAt == request.time;
+        allow delete: if canManage(cardId);
+      }
+
+      // Xác nhận tham dự: khách gửi, chỉ chủ thiệp xem; chủ thiệp chỉ cập nhật giờ check-in.
+      match /rsvps/{rsvpId} {
+        allow create: if ownerCan(cardId, 'rsvp')
+          && request.resource.data.keys().hasOnly(['name', 'guests', 'attending', 'wish', 'createdAt'])
+          && str(request.resource.data.name, 60) && request.resource.data.name.size() > 0
+          && request.resource.data.guests is int && request.resource.data.guests >= 0 && request.resource.data.guests <= 20
+          && request.resource.data.attending is bool
+          && str(request.resource.data.wish, 500)
+          && request.resource.data.createdAt == request.time;
+        allow read: if canManage(cardId);
+        allow update: if canManage(cardId) && (isAdmin() || ownerCan(cardId, 'checkin'))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedInAt'])
+          && (request.resource.data.checkedInAt == null || request.resource.data.checkedInAt == request.time);
+        allow delete: if canManage(cardId);
+      }
+
+      // Sổ lưu bút: lời chúc hiển thị công khai trên thiệp.
+      match /wishes/{wishId} {
+        allow read: if true;
+        allow create: if ownerCan(cardId, 'guestbook')
+          && request.resource.data.keys().hasOnly(['name', 'text', 'createdAt'])
+          && str(request.resource.data.name, 60) && request.resource.data.name.size() > 0
+          && str(request.resource.data.text, 500) && request.resource.data.text.size() > 0
+          && request.resource.data.createdAt == request.time;
+        allow delete: if canManage(cardId);
+      }
+
+      // Yêu cầu bài hát: khách gửi, chỉ chủ thiệp xem.
+      match /songs/{songId} {
+        allow create: if ownerCan(cardId, 'songs')
+          && request.resource.data.keys().hasOnly(['song', 'name', 'createdAt'])
+          && str(request.resource.data.song, 120) && request.resource.data.song.size() > 0
+          && str(request.resource.data.name, 60)
+          && request.resource.data.createdAt == request.time;
+        allow read, delete: if canManage(cardId);
+      }
+    }
+
+    // ---- Tên link thiệp (đảm bảo không trùng) ----
+    match /slugs/{slug} {
+      allow read: if true;
+      allow create: if signedIn()
+        && validSlug(slug)
+        && request.resource.data.keys().hasOnly(['cardId', 'uid'])
+        && (request.resource.data.uid == request.auth.uid || isAdmin())
+        && getAfter(/databases/$(database)/documents/cards/$(request.resource.data.cardId)).data.ownerUid == request.resource.data.uid
+        && getAfter(/databases/$(database)/documents/cards/$(request.resource.data.cardId)).data.slug == slug;
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    // ---- Cấu hình nền tảng (bật/tắt mẫu) ----
+    match /platform/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

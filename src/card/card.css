@@ -1,0 +1,350 @@
+/* Giao diện thiệp: mọi màu/font lấy từ biến CSS của mẫu (xem card/theme.ts). */
+.tc {
+  --r: 12px;
+  min-height: 100dvh;
+  background: var(--c-pattern), var(--c-bg);
+  background-color: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--f-body);
+  overflow-x: hidden;
+}
+.tc-wrap {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 16px 24px;
+}
+.tc-head {
+  font-family: var(--f-head);
+  color: var(--c-primary);
+  line-height: 1.15;
+}
+.tc-muted {
+  color: var(--c-muted);
+}
+.tc-orn {
+  color: var(--c-accent);
+  letter-spacing: 0.4em;
+  text-align: center;
+  font-size: 18px;
+}
+.tc-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--c-accent);
+  justify-content: center;
+}
+.tc-divider::before,
+.tc-divider::after {
+  content: '';
+  height: 1px;
+  width: 56px;
+  background: currentColor;
+  opacity: 0.6;
+}
+.tc-sec {
+  margin-top: 22px;
+  padding: 22px 18px;
+  text-align: center;
+}
+.tc-sec h2 {
+  font-family: var(--f-head);
+  color: var(--c-primary);
+  font-size: 30px;
+  line-height: 1.2;
+  margin: 0 0 6px;
+}
+.sec-card .tc-sec {
+  background: var(--c-surface);
+  border-radius: var(--r);
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--c-border);
+}
+.sec-line .tc-sec {
+  border-top: 1px solid var(--c-border);
+  border-radius: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.sec-boxed .tc-sec {
+  background: var(--c-surface);
+  border: 1.5px solid var(--c-border);
+  outline: 1px solid var(--c-border);
+  outline-offset: -7px;
+  border-radius: var(--r);
+}
+.tc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+  padding: 10px 18px;
+  font-weight: 700;
+  font-size: 14px;
+  border: 0;
+  cursor: pointer;
+  text-decoration: none;
+  transition: filter 0.15s, transform 0.15s;
+}
+.tc-btn:hover {
+  filter: brightness(1.08);
+}
+.tc-btn:active {
+  transform: scale(0.97);
+}
+.tc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.tc-btn-o {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-primary);
+  border: 1.5px solid var(--c-primary);
+  padding: 9px 16px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.tc-field {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--c-border);
+  background: var(--c-field);
+  color: var(--c-text);
+  padding: 10px 12px;
+  font-size: 15px;
+  outline: none;
+}
+.tc-field:focus {
+  border-color: var(--c-primary);
+}
+.tc-field::placeholder {
+  color: var(--c-muted);
+  opacity: 0.8;
+}
+.tc-chip {
+  border: 1px solid var(--c-border);
+  background: var(--c-field);
+  border-radius: 10px;
+}
+.tc-count {
+  min-width: 68px;
+  padding: 10px 6px;
+  border-radius: var(--r);
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+}
+.tc-arch {
+  border-radius: 999px 999px 16px 16px;
+}
+.tc-frame {
+  border: 2px solid var(--c-accent);
+  outline: 1px solid var(--c-accent);
+  outline-offset: 6px;
+}
+.tc-polaroid {
+  background: #fff;
+  padding: 10px 10px 34px;
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.35);
+}
+.tc-tape {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 90px;
+  height: 24px;
+  transform: translateX(-50%) rotate(-4deg);
+  background: color-mix(in srgb, var(--c-accent) 55%, transparent);
+}
+.tc-wave {
+  display: block;
+  width: 100%;
+  height: 40px;
+  color: var(--c-bg);
+}
+.tc-timeline {
+  position: relative;
+  text-align: left;
+  padding-left: 22px;
+}
+.tc-timeline::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--c-border);
+}
+.tc-dot {
+  position: absolute;
+  left: -21px;
+  top: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--c-primary);
+  border: 3px solid var(--c-surface);
+  box-shadow: 0 0 0 1px var(--c-primary);
+}
+.tc-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-pattern), var(--c-bg);
+  background-color: var(--c-bg);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.tc-cover.open {
+  opacity: 0;
+  transform: scale(1.06);
+  pointer-events: none;
+}
+@keyframes tc-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.tc-float {
+  animation: tc-float 3s ease-in-out infinite;
+}
+@keyframes tc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tc-spin {
+  animation: tc-spin 4s linear infinite;
+}
+.tc-fx {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 55;
+}
+.tc img.border-4 {
+  border-color: var(--c-surface);
+}
+
+
+/* ---- Mặt trước thiệp + đồng hồ lật số ---- */
+.tc-front {
+  background: var(--c-pattern), var(--c-bg);
+  background-color: var(--c-bg);
+  padding-bottom: 8px;
+}
+.tc-solo {
+  min-height: 0;
+  padding-bottom: 20px;
+}
+.tc-clock {
+  max-width: 520px;
+  margin: 22px auto 0;
+  padding: 0 12px;
+  text-align: center;
+}
+.tc-flip-title {
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+.tc-flip {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.tc-flip-unit {
+  flex: 1 1 0;
+  max-width: 116px;
+  min-width: 0;
+}
+.tc-flip-digits {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  perspective: 320px;
+}
+.tc-flip-digit {
+  position: relative;
+  display: inline-block;
+  height: 1.32em;
+  min-width: 0.78em;
+  padding: 0 0.06em;
+  border-radius: 8px;
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+  font-family: var(--f-body);
+  font-size: clamp(26px, 8.4vw, 52px);
+  font-weight: 800;
+  line-height: 1.32em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+  transform-origin: 50% 50%;
+  animation: tc-flip 0.55s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.tc-flip-digit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.tc-flip-label {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+@keyframes tc-flip {
+  0% {
+    transform: rotateX(90deg);
+    opacity: 0.4;
+  }
+  100% {
+    transform: rotateX(0);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-flip-digit {
+    animation: none;
+  }
+}
+.tc-front-info {
+  margin: 20px auto 0;
+  padding: 0 20px;
+  text-align: center;
+}
+.tc-export-host {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  pointer-events: none;
+}

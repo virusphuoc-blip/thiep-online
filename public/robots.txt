@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /quan-ly
+Disallow: /quan-tri
+Disallow: /dang-nhap
+Disallow: /dang-ky
+
+Sitemap: https://thiepmoi.vhphuoc.io.vn/sitemap.xml

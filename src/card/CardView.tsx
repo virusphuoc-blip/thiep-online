@@ -164,6 +164,9 @@ export function CardView({ card: rawCard, extras: rawExtras, actions, embedded, 
           <div className="tc-orn mb-2">{t.ornament}</div>
           <p>{COPYRIGHT}</p>
           <p className="mt-1">
+            Liên hệ: <a href="mailto:lienhe@vhphuoc.io.vn" className="underline">lienhe@vhphuoc.io.vn</a>
+          </p>
+          <p className="mt-1">
             Tạo thiệp miễn phí tại{' '}
             <a href="/" className="underline">
               {APP_NAME}

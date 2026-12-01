@@ -9,6 +9,9 @@ export function Footer() {
     <footer className="mt-12 border-t border-stone-200 bg-white px-4 py-6 text-center text-xs text-stone-500">
       <p>{COPYRIGHT}</p>
       <p className="mt-1">
+        Liên hệ: <a href="mailto:lienhe@vhphuoc.io.vn" className="underline">lienhe@vhphuoc.io.vn</a>
+      </p>
+      <p className="mt-1">
         {APP_NAME} v{VERSION}
       </p>
     </footer>
